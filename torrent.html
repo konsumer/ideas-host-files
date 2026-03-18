@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>WebTorrent Image Share</title>
+  </head>
+  <body>
+    <h1>WebTorrent Image Share</h1>
+
+    <p>Pick an image. While this tab stays open, your browser seeds it and anyone with the magnet link (or <a href="https://instant.io" target="_blank">instant.io</a>) can download it.</p>
+
+    <form id="uploadForm">
+      <input type="file" id="fileInput" accept="image/*" />
+      <button type="submit">Seed image</button>
+    </form>
+
+    <hr />
+
+    <div id="result" hidden>
+      <p>Magnet link:<br /><a id="magnetLink" href="#" target="_blank" style="word-break: break-all"></a></p>
+      <button id="copyBtn">Copy magnet link</button>
+      <span id="copyMsg" hidden> Copied!</span>
+      <p>
+        Open on instant.io:<br />
+        <a id="instantLink" href="#" target="_blank"></a>
+      </p>
+      <p>Peers: <span id="peers">0</span> &nbsp; Uploaded: <span id="uploaded">0</span> bytes</p>
+      <br />
+      <img id="preview" alt="preview" style="max-width: 400px" />
+    </div>
+
+    <hr />
+    <h3>Log</h3>
+    <pre id="log"></pre>
+
+    <script src="https://cdn.jsdelivr.net/npm/webtorrent@latest/webtorrent.min.js"></script>
+    <script>
+      const uploadForm = document.getElementById('uploadForm')
+      const fileInput = document.getElementById('fileInput')
+      const resultEl = document.getElementById('result')
+      const magnetLinkEl = document.getElementById('magnetLink')
+      const instantLinkEl = document.getElementById('instantLink')
+      const copyBtn = document.getElementById('copyBtn')
+      const copyMsgEl = document.getElementById('copyMsg')
+      const previewEl = document.getElementById('preview')
+      const peersEl = document.getElementById('peers')
+      const uploadedEl = document.getElementById('uploaded')
+      const logEl = document.getElementById('log')
+
+      function log(msg) {
+        logEl.textContent += new Date().toLocaleTimeString() + ' — ' + msg + '\n'
+      }
+
+      const client = new WebTorrent()
+
+      client.on('error', (err) => log('WebTorrent error: ' + err.message))
+
+      uploadForm.addEventListener('submit', (e) => {
+        e.preventDefault()
+        const file = fileInput.files[0]
+        if (!file) {
+          alert('Pick a file first.')
+          return
+        }
+
+        // destroy any previous torrent
+        for (const t of client.torrents) t.destroy()
+        resultEl.hidden = true
+
+        log('Seeding ' + file.name + ' (' + file.size + ' bytes)...')
+
+        client.seed(file, (torrent) => {
+          log('Seeding started.')
+          log('Magnet: ' + torrent.magnetURI)
+
+          const magnet = torrent.magnetURI
+          const instantURL = 'https://instant.io/#' + torrent.infoHash
+
+          magnetLinkEl.href = magnet
+          magnetLinkEl.textContent = magnet
+          instantLinkEl.href = instantURL
+          instantLinkEl.textContent = instantURL
+          previewEl.src = URL.createObjectURL(file)
+          resultEl.hidden = false
+
+          // live stats
+          setInterval(() => {
+            peersEl.textContent = torrent.numPeers
+            uploadedEl.textContent = torrent.uploaded
+          }, 1000)
+
+          torrent.on('wire', (wire, addr) => log('Peer connected: ' + addr))
+          torrent.on('upload', (bytes) => log('Uploaded ' + bytes + ' bytes'))
+        })
+      })
+
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(magnetLinkEl.href).then(() => {
+          copyMsgEl.hidden = false
+          setTimeout(() => {
+            copyMsgEl.hidden = true
+          }, 2000)
+        })
+      })
+    </script>
+  </body>
+</html>

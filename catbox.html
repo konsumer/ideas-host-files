@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Temporary Image URL</title>
+  </head>
+  <body>
+    <h1>Temporary Image URL</h1>
+
+    <p>Upload an image and get a temporary public HTTPS URL you can hand to an AI service. No account needed. Hosted by <a href="https://catbox.moe" target="_blank">litterbox.catbox.moe</a>.</p>
+
+    <form id="uploadForm">
+      <label>
+        Expires after:
+        <select id="expiry">
+          <option value="1h">1 hour</option>
+          <option value="12h">12 hours</option>
+          <option value="24h" selected>24 hours</option>
+          <option value="72h">72 hours</option>
+        </select>
+      </label>
+      <br /><br />
+      <input type="file" id="fileInput" accept="image/*" />
+      <button type="submit">Upload</button>
+    </form>
+
+    <hr />
+
+    <div id="result" hidden>
+      <p>URL:<br /><a id="urlLink" href="#" target="_blank" style="word-break: break-all"></a></p>
+      <button id="copyBtn">Copy URL</button>
+      <span id="copyMsg" hidden> Copied!</span>
+      <br /><br />
+      <img id="preview" alt="preview" style="max-width: 400px" />
+    </div>
+
+    <hr />
+    <pre id="log"></pre>
+
+    <script>
+      const uploadForm = document.getElementById('uploadForm')
+      const fileInput = document.getElementById('fileInput')
+      const expiryEl = document.getElementById('expiry')
+      const resultEl = document.getElementById('result')
+      const urlLinkEl = document.getElementById('urlLink')
+      const copyBtn = document.getElementById('copyBtn')
+      const copyMsgEl = document.getElementById('copyMsg')
+      const previewEl = document.getElementById('preview')
+      const logEl = document.getElementById('log')
+
+      function log(msg) {
+        logEl.textContent += new Date().toLocaleTimeString() + ' — ' + msg + '\n'
+      }
+
+      uploadForm.addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const file = fileInput.files[0]
+        if (!file) {
+          alert('Pick a file first.')
+          return
+        }
+
+        const expiry = expiryEl.value
+        log('Uploading ' + file.name + ' (' + file.size + ' bytes), expires in ' + expiry + '...')
+
+        const form = new FormData()
+        form.append('reqtype', 'fileupload')
+        form.append('time', expiry)
+        form.append('fileToUpload', file)
+
+        try {
+          const res = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
+            method: 'POST',
+            body: form
+          })
+          if (!res.ok) throw new Error('HTTP ' + res.status)
+          const url = (await res.text()).trim()
+          if (!url.startsWith('https://')) throw new Error('Unexpected response: ' + url)
+
+          log('Done: ' + url)
+          urlLinkEl.href = url
+          urlLinkEl.textContent = url
+          previewEl.src = url
+          resultEl.hidden = false
+        } catch (err) {
+          log('Error: ' + err.message)
+        }
+      })
+
+      copyBtn.addEventListener('click', () => {
+        navigator.clipboard.writeText(urlLinkEl.href).then(() => {
+          copyMsgEl.hidden = false
+          setTimeout(() => {
+            copyMsgEl.hidden = true
+          }, 2000)
+        })
+      })
+    </script>
+  </body>
+</html>

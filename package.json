@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "start": "npx -y live-server",
+    "format": "npx -y prettier -w ."
+  }
+}
